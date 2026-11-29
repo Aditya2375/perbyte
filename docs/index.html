@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perbyte - why bits per byte, not loss per token, measured on public-domain text</title>
+<meta name="description" content="A byte-level BPE tokenizer and an n-gram model trained at several vocabulary sizes and scored both per token and per byte. No network, runs in the browser.">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap head-row">
+    <div class="brand"><img src="icon.svg" alt="" width="34" height="34"><div><h1>Perbyte</h1><p class="tag">loss per token vs bits per byte</p></div></div>
+    <nav>
+      <a href="#play" data-tab="play" class="tab on">Playground</a>
+      <a href="#results" data-tab="results" class="tab">Results</a>
+      <a href="#method" data-tab="method" class="tab">Method</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+
+  <section id="tab-play" class="panel">
+    <p class="lede">A language model's loss per token depends on how the text was cut into tokens: bigger vocabularies mean fewer, harder tokens, so the number goes up even when the model got better. <strong>Perbyte</strong> trains a byte-level BPE tokenizer and a small n-gram model on public-domain text at several vocabulary sizes and scores each both ways. Pick a snippet, change the vocabulary, and see what each token costs in bits.</p>
+    <div class="ask-bar">
+      <select id="t-select" aria-label="snippet"></select>
+      <select id="m-select" aria-label="vocabulary size"></select>
+      <select id="o-select" aria-label="model order"></select>
+    </div>
+    <div class="chips" id="status"></div>
+    <h3>Tokens and their cost</h3>
+    <pre class="md tall" id="trace"></pre>
+  </section>
+
+  <section id="tab-results" class="panel hidden">
+    <p class="lede">Every number below is computed in your browser by the same code the tests run in Node. The tokenizer and the model are trained on the first 90% of Alice's Adventures in Wonderland. Dev is the last 10% of the book. Held-out is the first 120,000 characters of A Christmas Carol, a different author and register, scored with the same models. Nothing was tuned: the model's smoothing weights were fixed before the first run.</p>
+    <div id="results"></div>
+  </section>
+
+  <section id="tab-method" class="panel hidden">
+    <dl class="method-dl">
+      <dt>No model weights, no network</dt><dd>The "model" is an interpolated bigram or trigram count table, trained in the page in a fraction of a second. This is not a transformer and says nothing about how one behaves. The two texts ship inside the page.</dd>
+      <dt>The tokenizer</dt><dd>Byte-level BPE trained from scratch. Words are split with a GPT-2 style pattern that keeps a leading space with the word, each word starts as its UTF-8 bytes, and the most frequent adjacent pair is merged, 1,024 times at most. Merge lists are nested, so one training gives every smaller vocabulary: 256 bytes plus 0, 64, 128, 256, 512 or 1,024 merges. Decoding the encoding gives back the original text (a unit test, on both texts, at several sizes).</dd>
+      <dt>The two numbers</dt><dd>Loss per token is the model's average negative log likelihood in nats over the tokens of the evaluation text. Bits per byte is the total negative log likelihood in bits divided by the number of UTF-8 bytes in the text. The second one does not depend on how the text was cut, so it can compare tokenizers.</dd>
+      <dt>What is by construction</dt><dd>Loss per token rising with vocabulary size is close to arithmetic: fewer tokens carry the same information. The table shows how large it is. The real comparison is which vocabulary each metric would pick, and how that pick moves with the amount of training data and with a change of domain.</dd>
+      <dt>The model weights</dt><dd>The mixing weights of the unigram, bigram, trigram and uniform parts were set before any result was seen and never changed (0.01, 0.04, 0.25, 0.70 for the trigram). A different set of weights could move the best vocabulary.</dd>
+      <dt>Limits</dt><dd>The n-gram model puts some probability on token sequences that BPE would never produce for any text, so a bits-per-byte figure for a large vocabulary is an upper bound on what a proper code would use. Training data is 135 KB. Whether the same pattern holds for a transformer is not tested here.</dd>
+    </dl>
+    <p class="fine">Inspired by nanochat (karpathy/nanochat, MIT, Copyright (c) 2025 Andrej Karpathy), which reports validation loss in bits per byte for this reason. Perbyte does not use its code and does not train a GPT. Texts: Project Gutenberg #11 (Lewis Carroll) and #46 (Charles Dickens), public domain.</p>
+  </section>
+</main>
+<footer><div class="wrap">MIT licensed. Inspired by <a href="https://github.com/karpathy/nanochat">nanochat</a>. Texts are public domain.</div></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
