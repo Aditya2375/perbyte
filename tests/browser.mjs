@@ -51,10 +51,10 @@ try {
 
   // results are built on demand
   await page.click('[data-tab="results"]');
-  await page.waitForSelector("#results table", { timeout: 60000 });
-  ok((await page.$$eval("#results table", (t) => t.length)) === 5, "results lists five tables");
-  ok(!/null|undefined|NaN/.test(await page.textContent("#results")), "results contain no null, undefined or NaN");
-  const rows = await page.$$eval("#results table", (t) => t.map((x) => [...x.querySelectorAll("tbody tr")].map((r) => [...r.children].map((c) => c.textContent))));
+  await page.waitForSelector("#results-grid table", { timeout: 60000 });
+  ok((await page.$$eval("#results-grid table", (t) => t.length)) === 5, "results lists five tables");
+  ok(!/null|undefined|NaN/.test(await page.textContent("#results-grid")), "results contain no null, undefined or NaN");
+  const rows = await page.$$eval("#results-grid table", (t) => t.map((x) => [...x.querySelectorAll("tbody tr")].map((r) => [...r.children].map((c) => c.textContent))));
   const want1 = []; for (const [l, on] of [["Dev", "dev"], ["Held-out", "held"]]) for (const o of E.ORDERS) for (const r of E.table(on, o)) want1.push([l, o === 2 ? "bigram" : "trigram", r.m, r.vocab, r.tokPerByte, r.perToken, r.bpb].map(String));
   ok(JSON.stringify(rows[0]) === JSON.stringify(want1), "table 1 equals Node (all " + want1.length + " rows)");
   const want2 = []; for (const [l, on] of [["Dev", "dev"], ["Held-out", "held"]]) for (const o of E.ORDERS) { const b = E.best(on, o); want2.push([l, o === 2 ? "bigram" : "trigram", b.byToken, b.byByte, b.worstByte].map(String)); }
@@ -77,14 +77,14 @@ try {
   // narrow screens, including after a state change
   const m = await browser.newPage({ viewport: { width: 390, height: 800 } });
   for (const hash of ["#play/dev1/1024/3", "#results", "#method"]) {
-    await m.goto(base + hash); await m.waitForSelector(hash === "#results" ? "#results table" : "#trace", { state: "attached", timeout: 60000 });
+    await m.goto(base + hash); await m.waitForSelector(hash === "#results" ? "#results-grid table" : "#trace", { state: "attached", timeout: 60000 });
     if (hash.startsWith("#play")) { await m.selectOption("#m-select", "64"); ok((await m.$eval("#o-select", (e) => e.getBoundingClientRect().width)) > 150, "controls stay usable after a change"); }
     const o = await m.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     ok(o <= 0, `no horizontal overflow at 390px on ${hash}: ${o}`);
   }
   await m.setViewportSize({ width: 320, height: 800 });
   for (const hash of ["#play/dev1/1024/3", "#results"]) {
-    await m.goto(base + hash); await m.waitForSelector(hash === "#results" ? "#results table" : "#trace", { state: "attached", timeout: 60000 });
+    await m.goto(base + hash); await m.waitForSelector(hash === "#results" ? "#results-grid table" : "#trace", { state: "attached", timeout: 60000 });
     const o = await m.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     ok(o <= 0, `no horizontal overflow at 320px on ${hash}: ${o}`);
   }
@@ -92,6 +92,16 @@ try {
   await page.click('[data-tab="method"]');
   ok((await page.textContent("#tab-method")).includes("No model weights, no network"), "method tab states there are no model weights and no network");
 } finally {
+  // cold deep links must land at the top, with the first panel element below the sticky header, at phone widths too
+  for (const width of [1100, 390, 320]) for (const hash of ["#results", "#method"]) {
+    const cc = await browser.newPage({ viewport: { width, height: 800 } });
+    await cc.goto(base + hash);
+    await cc.waitForSelector(hash === "#results" ? "#tab-results:not(.hidden) table" : ".panel:not(.hidden)", { timeout: 60000 }); await cc.waitForTimeout(250);
+    const rr = await cc.evaluate(() => { const hd = document.querySelector("header").getBoundingClientRect().bottom, el = document.querySelector(".panel:not(.hidden)").firstElementChild.getBoundingClientRect(); return { y: Math.round(scrollY), hd: Math.round(hd), top: Math.round(el.top) }; });
+    ok(rr.y === 0 && rr.top >= rr.hd - 1, `cold ${hash} at ${width}px starts at the top, first panel element below the header: ${JSON.stringify(rr)}`);
+    await cc.close();
+  }
+
   await browser.close();
   server.close();
 }

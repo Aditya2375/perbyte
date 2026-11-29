@@ -57,7 +57,7 @@ function results() {
   const r5 = E.leak(3).map((r) => [r.m, r.val, r.train]);
   out.push(...table("5. Wrong way 2: score on the training text (trigram, bits per byte)", ["Merges", "Validation text", "Training text"], r5,
     "A model with a bigger vocabulary memorises more of its training text, so scored on that text it looks better and better. On unseen text the same models turn back up."));
-  into("#results", out);
+  into("#results-grid", out);
 }
 const round2 = (x) => Math.round(x * 100) / 100;
 
